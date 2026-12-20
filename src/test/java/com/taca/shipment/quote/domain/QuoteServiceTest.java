@@ -6,6 +6,7 @@ import com.taca.shipment.carrier.domain.CarrierAdapter;
 import com.taca.shipment.carrier.domain.CarrierCreateResult;
 import com.taca.shipment.carrier.domain.CarrierRegistry;
 import com.taca.shipment.carrier.domain.ShippingQuote;
+import com.taca.shipment.carrier.mock.MockCarrierAdapter;
 import com.taca.shipment.quote.api.CarrierQuotesRequest;
 import com.taca.shipment.quote.api.QuoteRequest;
 import com.taca.shipment.shipment.domain.Carrier;
@@ -25,6 +26,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class QuoteServiceTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    @Test
+    void localComparisonOffersMockOnlyWhenEnabled() throws Exception {
+        CarrierQuotesRequest request = new CarrierQuotesRequest("order-1", "shop-1",
+                MAPPER.readTree("{\"line1\":\"from\"}"), MAPPER.readTree("{\"line1\":\"to\"}"),
+                List.of(new ShipmentItemRequest("sku-1", "product-1", "item", 1, 250, null, null, null)));
+        var registry = new CarrierRegistry(List.of(new MockCarrierAdapter()));
+        var enabled = new QuoteService(registry, 30, "local", true);
+        @SuppressWarnings("unchecked") List<Map<String, Object>> offered =
+                (List<Map<String, Object>>) enabled.compare(request).get("carriers");
+        assertTrue(offered.stream().anyMatch(row -> "MOCK".equals(row.get("carrier")) && Boolean.TRUE.equals(row.get("available"))));
+        var disabled = new QuoteService(registry, 30, "production", true);
+        @SuppressWarnings("unchecked") List<Map<String, Object>> hidden =
+                (List<Map<String, Object>>) disabled.compare(request).get("carriers");
+        assertTrue(hidden.stream().noneMatch(row -> "MOCK".equals(row.get("carrier"))));
+    }
 
     @Test
     void comparisonKeepsAvailableQuoteWithUnknownFeeAsNull() throws Exception {

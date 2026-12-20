@@ -53,7 +53,10 @@ public class QuoteService {
     public Map<String, Object> compare(CarrierQuotesRequest req) {
         validateSnapshots(req.from_address_snapshot(), req.to_address_snapshot());
         List<Map<String, Object>> results = new ArrayList<>();
-        for (Carrier carrier : List.of(Carrier.GHN, Carrier.SPX, Carrier.J_AND_T)) {
+        List<Carrier> offered = new ArrayList<>(List.of(Carrier.GHN, Carrier.SPX, Carrier.J_AND_T));
+        if (mockEnabled && java.util.Set.of("local", "test", "staging").contains(environment.toLowerCase()))
+            offered.add(Carrier.MOCK);
+        for (Carrier carrier : offered) {
             try {
                 if (!registry.configured(carrier)) {
                     results.add(unavailable(carrier, "ADAPTER_NOT_CONFIGURED"));
